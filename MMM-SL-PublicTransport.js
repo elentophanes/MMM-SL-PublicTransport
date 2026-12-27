@@ -201,7 +201,7 @@ Module.register("MMM-SL-PublicTransport", {
 
                             var td = document.createElement("td");
                             td.className = 'align-left ';
-                            td.innerHTML = dep.LineNumber;
+                            td.innerHTML = dep.LineNumber; row.dataset.line = dep.TransportMode + dep.LineNumber;
                             row.appendChild(td);
 
                             td = document.createElement("td");
