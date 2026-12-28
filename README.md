@@ -9,12 +9,12 @@ Forked from https://github.com/boghammar/MMM-SL-PublicTransport
 
 ## Install
 1. Clone repository into ``../modules/`` inside your MagicMirror folder.
-2. Run ``npm install`` inside ``../modules/MMM-SL-PublicTransport/`` folder
-3. Add the module to the MagicMirror config
+2. Add the module to the MagicMirror config
+
+The module doesn't need any packages of its own, so there is no ``npm install``. It needs Node.js 18 or newer.
 
 ## Update
-1. Run ``git pull`` inside ``../modules/MMM-SL-PublicTransport/`` folder.
-2. Run ``npm install`` inside ``../modules/MMM-SL-PublicTransport/`` folder
+Run ``git pull`` inside ``../modules/MMM-SL-PublicTransport/`` folder.
 
 ## Configuration
 Keep in mind that your configuration should not overly use the Trafiklab API! There is no official quota, but try to be nice!

@@ -12,11 +12,9 @@
  * Module MMM-SL-PublicTransport By Anders Boghammar
  */
 const NodeHelper = require("node_helper");
-const request = require("request-promise");
-var HttpsProxyAgent = require('https-proxy-agent');
-var Url = require('url');
 var Departure = require('./departure.js');
 var debugMe = false;
+const TIMEOUT = 30 * 1000; // Give up on a request after this many milliseconds
 
 module.exports = NodeHelper.create({
 
@@ -84,65 +82,68 @@ module.exports = NodeHelper.create({
 
         // Use Trafiklab API SL Transport
         // e.g. curl -X 'GET' 'https://transport.integration.sl.se/v1/sites/2322/departures?forecast=60&direction=2' -H 'accept: application/json' -H 'Content-Type: application/json'
-        uri = 'https://transport.integration.sl.se/v1/sites/' + station.stationId + '/departures?forecast=' + station.forecast;
+        var uri = 'https://transport.integration.sl.se/v1/sites/' + station.stationId + '/departures?forecast=' + station.forecast;
         if (station.direction !== undefined) {
             uri = uri + '&direction='+station.direction;
         }
-        var opt = {
-            uri: uri,
-            headers: {
-                'Content-Type' : 'application/json',
-                'accept' : 'application/json'
-            },
-            json: true,
-            resolveWithFullResponse: true
-        };
+        debug('SL-PublicTransport: station id ' + station.stationId + ' Calling ' + uri);
+        this.getJson(uri)
+            .then(function (body) {
+                // build array of departures by direction
+                var departures = [];
+                self.addDepartures(station, departures, body.departures);
 
+                // build our answer object
+                var CurrentDepartures = {};
+                CurrentDepartures.StationId = station.stationId;
+                CurrentDepartures.StationName = (station.stationName === undefined ? 'NotSet' : station.stationName);
+                CurrentDepartures.obtained = new Date(); // When we got it.
+                CurrentDepartures.LatestUpdate = new Date(); // New API doesn't really give us that data, so we use now
+                CurrentDepartures.departures = [];
 
-        if (this.config.proxy !== undefined) {
-            opt.agent = new HttpsProxyAgent(Url.parse(this.config.proxy));
-            debug('SL-PublicTransport: Using proxy ' + this.config.proxy);
-        }
-        debug('SL-PublicTransport: station id ' + station.stationId + ' Calling ' + opt.uri);
-        request(opt)
-            .then(function (resp) {
-                if (resp.statusCode == 200) {
-
-                    // build array of departures by direction
-                    var departures = [];
-                    self.addDepartures(station, departures, resp.body.departures);
-
-                    // build our answer object
-                    var CurrentDepartures = {};
-                    CurrentDepartures.StationId = station.stationId;
-                    CurrentDepartures.StationName = (station.stationName === undefined ? 'NotSet' : station.stationName);
-                    CurrentDepartures.obtained = new Date(); // When we got it.
-                    CurrentDepartures.LatestUpdate = new Date(); // New API doesn't really give us that data, so we use now
-                    CurrentDepartures.departures = [];
-
-                    // Add departures
-                    for (var ix = 0; ix < departures.length; ix++) {
-                        if (departures[ix] !== undefined) {
-                            for (var iy = 0; iy < departures[ix].length; iy++) {
-                                CurrentDepartures.departures.push(departures[ix][iy]);
-                            }
+                // Add departures
+                for (var ix = 0; ix < departures.length; ix++) {
+                    if (departures[ix] !== undefined) {
+                        for (var iy = 0; iy < departures[ix].length; iy++) {
+                            CurrentDepartures.departures.push(departures[ix][iy]);
                         }
                     }
-
-                    // TODO:Handle resp.ResponseData.StopPointDeviations
-
-                    // Done
-                    log('Found ' + CurrentDepartures.departures.length + ' DEPARTURES for station id=' + station.stationId);
-                    resolve(CurrentDepartures);
-                } else {
-                    log('Something went wrong: station id=' + station.stationId + ' StatusCode: ' + resp.statusCode + ' Msg: ' + resp.statusMessage);
-                    reject(resp);
                 }
+
+                // TODO:Handle resp.ResponseData.StopPointDeviations
+
+                // Done
+                log('Found ' + CurrentDepartures.departures.length + ' DEPARTURES for station id=' + station.stationId);
+                resolve(CurrentDepartures);
             })
             .catch(function (err) {
-                log('Problems: station id=' + station.stationId + ' ' + err);
-                reject( { resp: { StatusCode: 600, Message: err } });
+                // fetch only says "fetch failed", the reason is in its cause
+                var message = err.message + (err.cause ? ' (' + (err.cause.code || err.cause.message) + ')' : '');
+                log('Problems: station id=' + station.stationId + ' ' + message);
+                // A plain object, because an Error arrives empty at the module
+                reject({ resp: { StatusCode: 600, Message: { message: message, StatusCode: err.status || 600 } } });
             });
+    },
+
+    // --------------------------------------- Get the answer to a request, throws if there is no good one
+    getJson: async function (uri) {
+        var options = {
+            headers: { 'accept': 'application/json' },
+            signal: AbortSignal.timeout(TIMEOUT)
+        };
+        var get = fetch;
+        if (this.config.proxy !== undefined) {
+            // The built-in fetch can't be given a proxy. MagicMirror itself uses undici, which can
+            const undici = require('undici');
+            options.dispatcher = new undici.ProxyAgent(this.config.proxy);
+            get = undici.fetch;
+            debug('SL-PublicTransport: Using a proxy');
+        }
+        const response = await get(uri, options);
+        if (!response.ok) {
+            throw Object.assign(new Error('HTTP ' + response.status + ' ' + response.statusText), { status: response.status });
+        }
+        return response.json();
     },
 
     // --------------------------------------- Add departures to our departures array

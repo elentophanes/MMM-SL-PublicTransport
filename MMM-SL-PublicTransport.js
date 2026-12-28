@@ -44,8 +44,7 @@ Module.register("MMM-SL-PublicTransport", {
     getScripts: function () {
         return [
             //this.file('timehandler.js')
-            'moment.js',
-            this.file('node_modules/lodash/lodash.js')
+            'moment.js'
         ];
     },
     // --------------------------------------- Define required stylesheets
@@ -205,7 +204,7 @@ Module.register("MMM-SL-PublicTransport", {
                             row.appendChild(td);
 
                             td = document.createElement("td");
-                            td.innerHTML = _.truncate(dep.Destination, {length: this.config.maxDestinationLength}); // dep.Destination;
+                            td.innerHTML = this.shorten(dep.Destination, this.config.maxDestinationLength);
                             td.className = 'align-left';
                             row.appendChild(td);
                             td = this.getDepartureTimeHTML(dep.TimeTabledDateTime, dep.ExpectedDateTime, dep.DisplayTime);
@@ -248,6 +247,13 @@ Module.register("MMM-SL-PublicTransport", {
         }
 
         return wrapper;
+    },
+
+    // --------------------------------------- Shorten a text to a length, that includes the three dots
+    shorten: function (text, length) {
+        if (text === undefined || text === null) return '';
+        if (text.length <= length) return text;
+        return text.slice(0, Math.max(length - 3, 0)) + '...';
     },
 
     // --------------------------------------- Find the icon for this type of ride
