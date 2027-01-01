@@ -49,7 +49,7 @@ module.exports = NodeHelper.create({
                     self.getDeparture(station, resolve, reject);
                 });
                 debug('Pushing promise for station ' + station.stationId);
-                console.log(P);
+                if (debugMe) console.log(P);
                 Proms.push(P);
             });
 
@@ -150,10 +150,10 @@ module.exports = NodeHelper.create({
     addDepartures: function (station, departures, depArray) {
         for (var ix = 0; ix < depArray.length; ix++) {
             var element = depArray[ix];
-            console.log(element);
+            if (debugMe) console.log(element);
             var dep = new Departure(element);
-            console.log('New dep');
-            console.log(dep);
+            if (debugMe) console.log('New dep');
+            if (debugMe) console.log(dep);
             //debug("BLine: " + dep.LineNumber);
             dep = this.fixJourneyDirection(station, dep); 
             if (this.isWantedLine(station, dep)) {
@@ -198,7 +198,7 @@ module.exports = NodeHelper.create({
     isWantedLine: function (station, dep) {
         //debug('0 ')
         if (station.lines !== undefined) {
-            console.log(station);
+            if (debugMe) console.log(station);
             if (Array.isArray(station.lines)) {
                 for (var il=0; il < station.lines.length; il++) { // Check if this is a line we want
                     l1 = (typeof(dep.LineNumber) === 'string' ? dep.LineNumber.toUpperCase() : dep.LineNumber);
